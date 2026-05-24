@@ -742,7 +742,6 @@ app.get("/api/options", async (req, res) => {
 
 app.get(
   "/api/dashboard",
-  requireRole("rol_admin", "rol_reportes", "rol_ventas", "rol_inventario", "rol_cajero"),
   async (req, res) => {
   try {
     const sections = await getDashboardSections();
@@ -758,7 +757,6 @@ app.get(
 
 app.get(
   "/api/reports/overview",
-  requireRole("rol_admin", "rol_reportes", "rol_ventas"),
   async (req, res) => {
   try {
     const report = await getOverviewReport();
