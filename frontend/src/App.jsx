@@ -720,7 +720,7 @@ function App() {
     <div className="app-shell">
       <header className="hero-panel">
         <div className="hero-copy">
-          <p className="eyebrow">Proyecto 2 DB1 - Lázaro Díaz 24713</p>
+          <p className="eyebrow">Proyecto 3 DB1 - Lázaro Díaz 24713</p>
           <h1>OmniMarket</h1>
           <p className="hero-text">
             Esta interfaz incluye Inventario, ventas y reportes exportables, autenticación con login/logout y sesion, exportacion del
