@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import './App.css'
 
 const API_BASE = 'http://localhost:3000'
@@ -37,6 +37,143 @@ const initialLoginForm = {
   password: '',
 }
 
+const DEMO_PASSWORD = 'tienda2026'
+
+const ROLE_TONES = {
+  rol_admin: 'blue',
+  rol_ventas: 'pink',
+  rol_inventario: 'amber',
+  rol_cajero: 'mint',
+  rol_reportes: 'violet',
+}
+
+const DEMO_USERS = [
+  { username: 'admin', role: 'rol_admin', description: 'Administrador general' },
+  { username: 'ventas', role: 'rol_ventas', description: 'Supervisor de ventas' },
+  { username: 'inventario', role: 'rol_inventario', description: 'Coordinación de inventario' },
+  { username: 'cajero', role: 'rol_cajero', description: 'Cajero de prueba' },
+  { username: 'reportes', role: 'rol_reportes', description: 'Analista de reportes' },
+]
+
+const VIEWS = [
+  {
+    id: 'resumen',
+    label: 'Resumen',
+    icon: 'chart',
+    tone: 'blue',
+    roles: ['rol_admin', 'rol_reportes', 'rol_ventas'],
+    title: 'Reporte ejecutivo',
+    description: 'Métricas tomadas directamente de la base de datos. Puedes exportarlas a PDF.',
+  },
+  {
+    id: 'clientes',
+    label: 'Clientes',
+    icon: 'users',
+    tone: 'pink',
+    roles: ['rol_admin', 'rol_ventas'],
+    title: 'Gestión de clientes',
+    description: 'Crea, edita y elimina clientes. Las validaciones y los errores de la base aparecen aquí mismo.',
+  },
+  {
+    id: 'productos',
+    label: 'Productos',
+    icon: 'box',
+    tone: 'amber',
+    roles: ['rol_admin', 'rol_inventario'],
+    title: 'Gestión de productos',
+    description: 'Precio, stock, categoría y proveedor de cada producto del inventario.',
+  },
+  {
+    id: 'venta',
+    label: 'Registrar venta',
+    icon: 'cart',
+    tone: 'mint',
+    roles: ['rol_admin', 'rol_ventas', 'rol_cajero'],
+    title: 'Registrar una venta',
+    description: (
+      <>
+        Inserta en <code>venta</code> y <code>detalle_venta</code> y descuenta stock en{' '}
+        <code>producto</code> dentro de una transacción. Si algo falla, se hace <code>ROLLBACK</code>.
+      </>
+    ),
+  },
+  {
+    id: 'sql',
+    label: 'Consultas SQL',
+    icon: 'db',
+    tone: 'violet',
+    roles: null,
+    title: 'Consultas SQL',
+    description: 'Las 8 consultas que corren en vivo contra PostgreSQL: JOIN, subconsultas, GROUP BY con HAVING, CTE y vista.',
+  },
+]
+
+const QUERY_TONES = {
+  JOIN: 'blue',
+  SUBQUERY: 'amber',
+  'GROUP BY + HAVING': 'mint',
+  CTE: 'pink',
+  VIEW: 'violet',
+}
+
+const PALETTE = ['blue', 'mint', 'amber', 'pink', 'violet', 'cyan', 'lime', 'coral']
+
+const ICONS = {
+  chart: <path d="M3 13.5V8M8 13.5V2.5M13 13.5V6" />,
+  users: (
+    <>
+      <circle cx="6" cy="5.5" r="2.5" />
+      <path d="M1.5 13.5c.6-2.3 2.3-3.5 4.5-3.5s3.9 1.2 4.5 3.5M11 3.2a2.4 2.4 0 0 1 0 4.6M12.6 10.3c1 .5 1.6 1.6 1.9 3.2" />
+    </>
+  ),
+  box: <path d="M2.5 5 8 2l5.5 3v6L8 14l-5.5-3zM2.5 5 8 8l5.5-3M8 8v6" />,
+  cart: (
+    <>
+      <path d="M1.5 2.5h2l1.6 7.5h7.4l1.5-5.5H4.3" />
+      <circle cx="6.5" cy="13" r="1" />
+      <circle cx="11.5" cy="13" r="1" />
+    </>
+  ),
+  db: (
+    <>
+      <ellipse cx="8" cy="3.5" rx="5.5" ry="2" />
+      <path d="M2.5 3.5v9c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2v-9M2.5 8c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2" />
+    </>
+  ),
+  refresh: <path d="M13.5 8A5.5 5.5 0 1 1 11.8 4M12.2 1.5v3h-3" />,
+  logout: <path d="M6 2.5H3.5v11H6M10 5l3 3-3 3M13 8H6" />,
+  download: <path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11" />,
+  edit: <path d="M10.5 2.5l3 3-8 8h-3v-3z" />,
+  trash: <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4" />,
+  minus: <path d="M3.5 8h9" />,
+  plus: <path d="M3.5 8h9M8 3.5v9" />,
+  check: <path d="M3 8.5l3 3 7-7" />,
+  alert: (
+    <>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M8 5v3.5M8 11h.01" />
+    </>
+  ),
+}
+
+function Icon({ name, size = 16 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {ICONS[name]}
+    </svg>
+  )
+}
+
 function formatCurrency(value) {
   const number = Number(value)
   if (Number.isNaN(number)) {
@@ -44,6 +181,10 @@ function formatCurrency(value) {
   }
 
   return USD_FORMATTER.format(number)
+}
+
+function formatInteger(value) {
+  return Math.round(Number(value) || 0).toLocaleString('en-US')
 }
 
 function formatCellValue(columnKey, value) {
@@ -58,6 +199,38 @@ function formatCellValue(columnKey, value) {
   }
 
   return value
+}
+
+function isNumericValue(value) {
+  return typeof value === 'number' || (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value))
+}
+
+function isDateValue(value) {
+  return typeof value === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(value)
+}
+
+function toneFor(text) {
+  let hash = 0
+  for (const character of String(text ?? '')) {
+    hash = (hash * 31 + character.charCodeAt(0)) >>> 0
+  }
+  return PALETTE[hash % PALETTE.length]
+}
+
+function initials(name) {
+  return String(name ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase()
+}
+
+function stockTone(stock) {
+  if (stock < 10) return 'coral'
+  if (stock < 20) return 'amber'
+  return 'mint'
 }
 
 async function fetchJson(path, options = {}) {
@@ -81,26 +254,113 @@ async function fetchJson(path, options = {}) {
   return payload
 }
 
+function AnimatedNumber({ value, format = formatInteger }) {
+  const target = Number(value) || 0
+  const [display, setDisplay] = useState(0)
+  const currentRef = useRef(0)
+
+  useEffect(() => {
+    const from = currentRef.current
+    const start = performance.now()
+    const duration = 950
+    let frame = 0
+
+    const tick = (now) => {
+      const progress = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      currentRef.current = from + (target - from) * eased
+      setDisplay(currentRef.current)
+      if (progress < 1) {
+        frame = requestAnimationFrame(tick)
+      }
+    }
+
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [target])
+
+  const reduceMotion =
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+  return <>{format(reduceMotion ? target : display)}</>
+}
+
+function BrandMark() {
+  return (
+    <span className="brand-mark" aria-hidden="true">
+      <i className="tone-blue" />
+      <i className="tone-pink" />
+      <i className="tone-amber" />
+      <i className="tone-mint" />
+    </span>
+  )
+}
+
+function Banner({ type, children }) {
+  return (
+    <div className={`banner ${type}`} role={type === 'error' ? 'alert' : 'status'}>
+      <Icon name={type === 'error' ? 'alert' : 'check'} />
+      <span>{children}</span>
+    </div>
+  )
+}
+
+function Avatar({ name, small = false }) {
+  return (
+    <span className={`avatar tone-${toneFor(name)}${small ? ' sm' : ''}`} aria-hidden="true">
+      {initials(name)}
+    </span>
+  )
+}
+
+function Skeleton() {
+  return (
+    <div className="skeleton-grid" aria-label="Cargando datos">
+      <div className="skeleton tall" />
+      <div className="skeleton" />
+      <div className="skeleton" />
+      <div className="skeleton wide" />
+    </div>
+  )
+}
+
 function DataTable({ columns, rows }) {
   if (!rows.length) {
     return <p className="empty-state">No hay datos para mostrar en esta consulta.</p>
   }
 
+  const numericColumns = new Set(
+    columns.filter((column) => isNumericValue(rows[0][column.key])).map((column) => column.key)
+  )
+
   return (
-    <div className="table-shell">
-      <table className="query-table">
+    <div className="table-wrap">
+      <table className="table">
         <thead>
           <tr>
             {columns.map((column) => (
-              <th key={column.key}>{column.label}</th>
+              <th className={numericColumns.has(column.key) ? 'num' : undefined} key={column.key}>
+                {column.label}
+              </th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row, index) => (
-            <tr key={`${row[columns[0].key] ?? 'row'}-${index}`}>
+            <tr key={`${row[columns[0].key] ?? 'row'}-${index}`} style={{ '--r': Math.min(index, 14) }}>
               {columns.map((column) => (
-                <td key={column.key}>{formatCellValue(column.key, row[column.key])}</td>
+                <td
+                  className={
+                    numericColumns.has(column.key)
+                      ? 'num'
+                      : isDateValue(row[column.key])
+                        ? 'mono nowrap'
+                        : undefined
+                  }
+                  key={column.key}
+                >
+                  {formatCellValue(column.key, row[column.key])}
+                </td>
               ))}
             </tr>
           ))}
@@ -146,6 +406,12 @@ function App() {
   const [saleFeedback, setSaleFeedback] = useState(null)
   const [clientFeedback, setClientFeedback] = useState(null)
   const [productFeedback, setProductFeedback] = useState(null)
+
+  const [view, setView] = useState(null)
+  const [sqlFilter, setSqlFilter] = useState(null)
+  const [txState, setTxState] = useState('idle')
+  const navRef = useRef(null)
+  const indicatorRef = useRef(null)
 
   const can = (allowedRoles) => allowedRoles.includes(user?.rol)
 
@@ -355,6 +621,9 @@ function App() {
       setReport({ metrics: null, topCategories: [], recentSales: [] })
       setClients([])
       setProducts([])
+      setView(null)
+      setSqlFilter(null)
+      setTxState('idle')
     }
   }
 
@@ -400,6 +669,7 @@ function App() {
     event.preventDefault()
     setSubmittingSale(true)
     setSaleFeedback(null)
+    setTxState('running')
 
     try {
       const payload = await fetchJson('/api/transactions/sales', {
@@ -416,9 +686,11 @@ function App() {
         type: 'success',
         message: `Venta #${payload.saleId} registrada. Stock restante: ${payload.stockRestante}.`,
       })
+      setTxState('commit')
 
       await loadAppData(false)
     } catch (submitError) {
+      setTxState('rollback')
       setSaleFeedback({
         type: 'error',
         message: submitError.message,
@@ -611,223 +883,389 @@ function App() {
     }
   }
 
+  function changeView(id) {
+    setView(id)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function adjustQuantity(delta) {
+    setSaleForm((currentForm) => ({
+      ...currentForm,
+      quantity: Math.max(1, (Number(currentForm.quantity) || 0) + delta),
+    }))
+  }
+
+  const visibleViews = VIEWS.filter((item) => !item.roles || can(item.roles))
+  const activeView = visibleViews.some((item) => item.id === view) ? view : visibleViews[0]?.id
+  const currentView = VIEWS.find((item) => item.id === activeView) ?? VIEWS[VIEWS.length - 1]
+
+  useLayoutEffect(() => {
+    const nav = navRef.current
+    const indicator = indicatorRef.current
+    if (!nav || !indicator) {
+      return undefined
+    }
+
+    const place = () => {
+      const activeItem = nav.querySelector('.nav-item.is-active')
+      if (!activeItem) {
+        return
+      }
+      indicator.style.transform = `translateY(${activeItem.offsetTop}px)`
+      indicator.style.height = `${activeItem.offsetHeight}px`
+      requestAnimationFrame(() => {
+        indicator.dataset.ready = 'true'
+      })
+    }
+
+    place()
+    window.addEventListener('resize', place)
+    document.fonts?.ready.then(place)
+    return () => window.removeEventListener('resize', place)
+  }, [activeView, authStatus, visibleViews.length])
+
   const selectedProduct = options.products.find(
     (product) => String(product.id_producto) === String(saleForm.productId)
   )
+  const saleQuantity = Number(saleForm.quantity) || 0
+  const saleTotal = selectedProduct ? Number(selectedProduct.precio) * saleQuantity : 0
+  const exceedsStock = selectedProduct ? saleQuantity > Number(selectedProduct.stock) : false
 
-  const reportCards = report.metrics
-    ? [
-        {
-          label: 'Productos activos',
-          value: report.metrics.total_productos,
-          detail: 'Items registrados en inventario.',
-        },
-        {
-          label: 'Clientes registrados',
-          value: report.metrics.total_clientes,
-          detail: 'Base de clientes disponible para ventas.',
-        },
-        {
-          label: 'Unidades en stock',
-          value: report.metrics.unidades_en_stock,
-          detail: 'Suma del stock actual de todos los productos.',
-        },
-        {
-          label: 'Ventas del mes',
-          value: formatCurrency(report.metrics.ventas_mes_actual),
-          detail: 'Ingresos acumulados en el mes actual.',
-        },
-      ]
-    : []
+  const stockTotals = [...products.reduce((totals, product) => {
+    totals.set(product.categoria, (totals.get(product.categoria) || 0) + Number(product.stock))
+    return totals
+  }, new Map())].sort((a, b) => b[1] - a[1])
+  const totalStock = stockTotals.reduce((sum, [, units]) => sum + units, 0) || 1
+
+  // Colores por categoria: cada grafico usa colores distintos entre si y una categoria
+  // que aparece en ambos graficos conserva el mismo color.
+  const topCategoryTones = new Map(
+    (report.topCategories ?? []).map((item, index) => [item.categoria, PALETTE[index % PALETTE.length]])
+  )
+  const topTonesInUse = new Set(topCategoryTones.values())
+  const stackTonesInUse = new Set()
+  const stockSlices = stockTotals.slice(0, 5).map(([name, units]) => {
+    let tone = topCategoryTones.get(name)
+    if (!tone || stackTonesInUse.has(tone)) {
+      tone =
+        PALETTE.find((candidate) => !stackTonesInUse.has(candidate) && !topTonesInUse.has(candidate)) ??
+        PALETTE.find((candidate) => !stackTonesInUse.has(candidate))
+    }
+    stackTonesInUse.add(tone)
+    return { name, units, tone }
+  })
+  const otherUnits = stockTotals.slice(5).reduce((sum, [, units]) => sum + units, 0)
+  if (otherUnits > 0) {
+    stockSlices.push({ name: 'Otras', units: otherUnits, tone: 'other' })
+  }
+
+  const categoryTones = new Map([
+    ...options.categories.map((category, index) => [category.nombre, PALETTE[index % PALETTE.length]]),
+    ...topCategoryTones,
+    ...stockSlices.map((slice) => [slice.name, slice.tone]),
+  ])
+  const categoryTone = (name) => categoryTones.get(name) ?? toneFor(name)
 
   const categoryCount = sections.reduce((accumulator, section) => {
     accumulator[section.category] = (accumulator[section.category] || 0) + 1
     return accumulator
   }, {})
+  const visibleSections = sqlFilter
+    ? sections.filter((section) => section.category === sqlFilter)
+    : sections
+
+  const recentChronological = [...(report.recentSales ?? [])].reverse()
+  const maxRecentSale = Math.max(1, ...recentChronological.map((sale) => Number(sale.total_venta)))
+  const maxCategoryRevenue = Math.max(1, ...(report.topCategories ?? []).map((item) => Number(item.ingresos)))
+
+  const maxProductStock = Math.max(1, ...products.map((product) => Number(product.stock)))
+
+  const navCounts = {
+    clientes: clients.length,
+    productos: products.length,
+    sql: sections.length,
+  }
+
+  const currentMonth = new Date().toLocaleDateString('es-GT', { month: 'long', year: 'numeric' })
+  const transactionSteps = [
+    'BEGIN',
+    'INSERT INTO venta',
+    'INSERT INTO detalle_venta',
+    'UPDATE producto SET stock',
+    txState === 'rollback' ? 'ROLLBACK' : 'COMMIT',
+  ]
 
   if (authStatus === 'checking') {
     return (
-      <div className="auth-shell">
-        <article className="auth-card">
-          <p className="eyebrow">Verificando sesion</p>
-          <h1>Cargando panel de la tienda...</h1>
-          <p className="hero-text">Estamos comprobando si ya tienes una sesion activa.</p>
-        </article>
+      <div className="boot">
+        <BrandMark />
+        <p>Verificando sesión…</p>
       </div>
     )
   }
 
   if (authStatus === 'unauthenticated') {
     return (
-      <div className="auth-shell">
-        <article className="auth-card">
-          <p className="eyebrow">Acceso protegido</p>
-          <h1>Inicio de sesión </h1>
-          <p className="hero-text">
-            Esta version incluye autenticacion con login/logout y sesion persistida por
-            cookie HttpOnly.
+      <div className="auth tone-blue">
+        <div className="auth-card">
+          <section className="auth-side">
+            <div className="brand">
+              <BrandMark />
+              <div>
+                <b>OmniMarket</b>
+                <small>Proyecto 3 · DB1</small>
+                <small>Lázaro Díaz · 24713</small>
+              </div>
+            </div>
+
+            <div className="auth-copy">
+              <h1>Inventario, ventas y reportes de la tienda</h1>
+              <p>
+                Cada usuario de prueba tiene un rol distinto en PostgreSQL y solo ve las secciones
+                que su rol permite.
+              </p>
+            </div>
+
+            <div className="demo-users">
+              <p className="micro-label">
+                Usuarios de prueba · contraseña <code>{DEMO_PASSWORD}</code>
+              </p>
+              {DEMO_USERS.map((demoUser, index) => (
+                <button
+                  className={`demo-user tone-${ROLE_TONES[demoUser.role]}${
+                    loginForm.username === demoUser.username ? ' is-picked' : ''
+                  }`}
+                  key={demoUser.username}
+                  style={{ '--i': index }}
+                  type="button"
+                  onClick={() => setLoginForm({ username: demoUser.username, password: DEMO_PASSWORD })}
+                >
+                  <span className="avatar sm">{demoUser.username.slice(0, 2).toUpperCase()}</span>
+                  <span className="demo-user-text">
+                    <b>{demoUser.username}</b>
+                    <small>{demoUser.description}</small>
+                  </span>
+                  <span className="role-chip">{demoUser.role}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="auth-form">
+            <div className="auth-form-head">
+              <h2>Iniciar sesión</h2>
+              <p>Elige un usuario de la lista o escríbelo. La sesión se guarda en una cookie HttpOnly.</p>
+            </div>
+
+            <form className="form" onSubmit={handleLoginSubmit}>
+              <label className="field">
+                <span>Usuario</span>
+                <input
+                  autoComplete="username"
+                  id="login-username"
+                  name="username"
+                  type="text"
+                  value={loginForm.username}
+                  onChange={handleLoginFieldChange}
+                  required
+                />
+              </label>
+
+              <label className="field">
+                <span>Contraseña</span>
+                <input
+                  autoComplete="current-password"
+                  id="login-password"
+                  name="password"
+                  type="password"
+                  value={loginForm.password}
+                  onChange={handleLoginFieldChange}
+                  required
+                />
+              </label>
+
+              <button className="btn btn-primary btn-block" disabled={loggingIn} type="submit">
+                {loggingIn ? 'Entrando…' : 'Entrar'}
+              </button>
+            </form>
+
+            {loginFeedback ? (
+              <Banner key={loginFeedback.message} type={loginFeedback.type}>
+                {loginFeedback.message}
+              </Banner>
+            ) : null}
+            {error ? <Banner type="error">{error}</Banner> : null}
+          </section>
+        </div>
+      </div>
+    )
+  }
+
+  function renderResumen() {
+    const metrics = report.metrics ?? {}
+
+    return (
+      <div className="bento">
+        <article className="tile tile-hero tone-mint reveal" style={{ '--i': 0 }}>
+          <div className="tile-k">
+            <span className="tile-icon">
+              <Icon name="cart" />
+            </span>
+            Ventas del mes
+            <span className="tile-tag">{currentMonth}</span>
+          </div>
+          <strong className="tile-v xl">
+            <AnimatedNumber value={metrics.ventas_mes_actual} format={formatCurrency} />
+          </strong>
+          <p className="tile-sub">Últimas {recentChronological.length} ventas registradas</p>
+          <div className="cols">
+            {recentChronological.map((sale, index) => (
+              <div
+                className={`col tone-${PALETTE[index % PALETTE.length]}`}
+                key={sale.id_venta}
+                title={`Venta #${sale.id_venta} · ${sale.cliente} · ${formatCurrency(sale.total_venta)}`}
+              >
+                <span className="col-plot">
+                  <span
+                    className="col-bar"
+                    style={{ '--h': `${(Number(sale.total_venta) / maxRecentSale) * 100}%`, '--j': index }}
+                  >
+                    <span className="col-val">{formatCurrency(sale.total_venta).replace(/\.00$/, '')}</span>
+                  </span>
+                </span>
+                <span className="col-lbl">#{sale.id_venta}</span>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="tile tile-kpi1 tone-blue reveal" style={{ '--i': 1 }}>
+          <div className="tile-k">
+            <span className="tile-icon">
+              <Icon name="box" />
+            </span>
+            Productos activos
+          </div>
+          <strong className="tile-v">
+            <AnimatedNumber value={metrics.total_productos} />
+          </strong>
+          <p className="tile-sub">
+            {options.categories.length} categorías · {options.providers.length} proveedores
           </p>
+        </article>
 
-          <form className="login-form" onSubmit={handleLoginSubmit}>
-            <label className="field">
-              <span>Usuario</span>
-              <input
-                name="username"
-                type="text"
-                value={loginForm.username}
-                onChange={handleLoginFieldChange}
-                required
+        <article className="tile tile-kpi2 tone-pink reveal" style={{ '--i': 2 }}>
+          <div className="tile-k">
+            <span className="tile-icon">
+              <Icon name="users" />
+            </span>
+            Clientes registrados
+          </div>
+          <strong className="tile-v">
+            <AnimatedNumber value={metrics.total_clientes} />
+          </strong>
+          <p className="tile-sub">Disponibles para registrar ventas</p>
+        </article>
+
+        <article className="tile tile-stock tone-amber reveal" style={{ '--i': 3 }}>
+          <div className="tile-k">
+            <span className="tile-icon">
+              <Icon name="chart" />
+            </span>
+            Unidades en stock
+          </div>
+          <strong className="tile-v">
+            <AnimatedNumber value={metrics.unidades_en_stock} />
+          </strong>
+          <div className="stack" role="img" aria-label="Stock por categoría">
+            {stockSlices.map((slice, index) => (
+              <i
+                className={slice.tone === 'other' ? 'is-other' : `tone-${slice.tone}`}
+                key={slice.name}
+                style={{ '--w': `${(slice.units / totalStock) * 100}%`, '--j': index }}
+                title={`${slice.name}: ${slice.units} unidades`}
               />
-            </label>
+            ))}
+          </div>
+          <div className="legend">
+            {stockSlices.map((slice) => (
+              <span className={slice.tone === 'other' ? 'is-other' : `tone-${slice.tone}`} key={slice.name}>
+                <i />
+                {slice.name}
+                <b>{slice.units}</b>
+              </span>
+            ))}
+          </div>
+        </article>
 
-            <label className="field">
-              <span>Contraseña</span>
-              <input
-                name="password"
-                type="password"
-                value={loginForm.password}
-                onChange={handleLoginFieldChange}
-                required
-              />
-            </label>
+        <article className="tile tile-cats reveal" style={{ '--i': 4 }}>
+          <div className="tile-head">
+            <h2>Top categorías por ingresos</h2>
+            <span className="panel-meta">GROUP BY</span>
+          </div>
+          <div className="hbars">
+            {report.topCategories?.map((item, index) => (
+              <div className={`hbar tone-${categoryTone(item.categoria)}`} key={item.categoria}>
+                <span className="hbar-name">
+                  <i />
+                  {item.categoria}
+                </span>
+                <span className="track">
+                  <i
+                    style={{
+                      '--w': `${(Number(item.ingresos) / maxCategoryRevenue) * 100}%`,
+                      '--j': index,
+                    }}
+                  />
+                </span>
+                <b>{formatCurrency(item.ingresos)}</b>
+              </div>
+            ))}
+          </div>
+        </article>
 
-            <button className="primary-btn" disabled={loggingIn} type="submit">
-              {loggingIn ? 'Entrando...' : 'Iniciar sesion'}
-            </button>
-          </form>
-
-          {loginFeedback ? (
-            <div className={`status-banner ${loginFeedback.type}`}>{loginFeedback.message}</div>
-          ) : null}
-
-          <div className="demo-credentials">
-            <h3>Credenciales de prueba</h3>
-            <p>
-              <strong>Usuarios:</strong>{' '}
-              <code>admin</code>, <code>ventas</code>, <code>inventario</code>,{' '}
-              <code>cajero</code>, <code>reportes</code>
-            </p>
-            <p>
-              <strong>Contraseña:</strong> <code>tienda2026</code>
-            </p>
+        <article className="tile tile-sales reveal" style={{ '--i': 5 }}>
+          <div className="tile-head">
+            <h2>Ventas recientes</h2>
+            <span className="panel-meta">vista_resumen_ventas</span>
+          </div>
+          <div className="list">
+            {report.recentSales?.map((sale, index) => (
+              <div className="list-row" key={sale.id_venta} style={{ '--j': index }}>
+                <Avatar name={sale.cliente} />
+                <span className="list-main">
+                  <b>{sale.cliente}</b>
+                  <small>
+                    #{sale.id_venta} · {sale.empleado} · {sale.fecha}
+                  </small>
+                </span>
+                <span className="list-amt">{formatCurrency(sale.total_venta)}</span>
+              </div>
+            ))}
           </div>
         </article>
       </div>
     )
   }
 
-  return (
-    <div className="app-shell">
-      <header className="hero-panel">
-        <div className="hero-copy">
-          <p className="eyebrow">Proyecto 3 DB1 - Lázaro Díaz 24713</p>
-          <h1>OmniMarket</h1>
-          <p className="hero-text">
-            Esta interfaz incluye Inventario, ventas y reportes exportables, autenticación con login/logout y sesion, exportacion del
-            reporte ejecutivo a PDF, CRUD de clientes y productos, y el dashboard SQL completo.
-          </p>
-        </div>
-
-        <div className="hero-meta">
-          <div className="meta-chip user-chip">
-            <span>Sesion activa</span>
-            <strong>{user?.nombreMostrar}</strong>
-            <small>{user?.username} · {user?.cargo}</small>
-          </div>
-          <div className="meta-chip">
-            <span>Consultas SQL visibles</span>
-            <strong>{sections.length}</strong>
-          </div>
-          <div className="meta-chip">
-            <span>Ultima carga</span>
-            <strong>{generatedAt ? new Date(generatedAt).toLocaleString('es-GT') : 'Pendiente'}</strong>
-          </div>
-          <div className="top-actions">
-            <button className="primary-btn" type="button" onClick={() => loadAppData()}>
-              Recargar aplicacion
-            </button>
-            <button className="ghost-btn danger-btn" disabled={loggingOut} type="button" onClick={handleLogout}>
-              {loggingOut ? 'Saliendo...' : 'Cerrar sesión'}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {can(['rol_admin', 'rol_reportes', 'rol_ventas']) ? (
-      <section className="report-panel">
-        <div className="section-heading report-heading">
-          <div>
-            <span className="pill pill-report">REPORTE</span>
-            <h2>Reporte ejecutivo con datos reales</h2>
-            <p>
-              Este reporte se alimenta desde la base de datos y ahora puede exportarse a PDF
-              directamente desde la interfaz.
-            </p>
-          </div>
-
-          <button className="primary-btn" disabled={downloadingPdf} type="button" onClick={handleExportPdf}>
-            {downloadingPdf ? 'Generando PDF...' : 'Exportar reporte a PDF'}
-          </button>
-        </div>
-
-        <div className="summary-grid">
-          {reportCards.map((card) => (
-            <article className="summary-card" key={card.label}>
-              <span className="summary-label">{card.label}</span>
-              <strong>{card.value}</strong>
-              <p>{card.detail}</p>
-            </article>
-          ))}
-        </div>
-
-        <div className="report-grid">
-          <article className="mini-card">
-            <h3>Top categorias por ingresos</h3>
-            <div className="mini-list">
-              {report.topCategories?.map((item) => (
-                <div className="mini-list-item" key={item.categoria}>
-                  <span>{item.categoria}</span>
-                  <strong>{formatCurrency(item.ingresos)}</strong>
-                </div>
-              ))}
+  function renderClientes() {
+    return (
+      <div className="split">
+        <section className="panel form-panel reveal" style={{ '--i': 0 }}>
+          <div className="panel-head">
+            <div>
+              <h2>{clientForm.id ? 'Editar cliente' : 'Nuevo cliente'}</h2>
+              <p>{clientForm.id ? `Registro #${clientForm.id}` : 'Los campos con * son obligatorios.'}</p>
             </div>
-          </article>
-
-          <article className="mini-card">
-            <h3>Ventas recientes</h3>
-            <div className="mini-list">
-              {report.recentSales?.map((sale) => (
-                <div className="mini-list-item" key={sale.id_venta}>
-                  <span>
-                    Venta #{sale.id_venta} - {sale.cliente}
-                  </span>
-                  <strong>{formatCurrency(sale.total_venta)}</strong>
-                </div>
-              ))}
-            </div>
-          </article>
-        </div>
-      </section>
-      ) : null}
-
-      {can(['rol_admin', 'rol_ventas']) || can(['rol_admin', 'rol_inventario']) ? (
-      <section className="crud-grid">
-        {can(['rol_admin', 'rol_ventas']) ? (
-        <article className="management-card">
-          <div className="section-heading">
-            <span className="pill pill-crud">CRUD</span>
-            <h2>Gestion de clientes</h2>
-            <p>
-              Crea, edita, lista y elimina clientes desde la interfaz. Los mensajes de validacion
-              y error se muestran aqui mismo.
-            </p>
+            {clientForm.id ? <span className="chip tone-amber">Editando</span> : null}
           </div>
 
-          <form className="entity-form" onSubmit={handleSubmitClient}>
-            <div className="entity-grid">
+          <form className="form" onSubmit={handleSubmitClient}>
+            <div className="fields">
               <label className="field">
-                <span>Nombre</span>
+                <span>Nombre *</span>
                 <input
+                  id="client-nombre"
                   name="nombre"
                   type="text"
                   value={clientForm.nombre}
@@ -837,8 +1275,9 @@ function App() {
               </label>
 
               <label className="field">
-                <span>Apellido</span>
+                <span>Apellido *</span>
                 <input
+                  id="client-apellido"
                   name="apellido"
                   type="text"
                   value={clientForm.apellido}
@@ -847,9 +1286,10 @@ function App() {
                 />
               </label>
 
-              <label className="field">
-                <span>Email</span>
+              <label className="field wide">
+                <span>Email *</span>
                 <input
+                  id="client-email"
                   name="email"
                   type="email"
                   value={clientForm.email}
@@ -858,9 +1298,10 @@ function App() {
                 />
               </label>
 
-              <label className="field">
-                <span>Telefono</span>
+              <label className="field wide">
+                <span>Teléfono</span>
                 <input
+                  id="client-telefono"
                   name="telefono"
                   type="text"
                   value={clientForm.telefono}
@@ -869,54 +1310,76 @@ function App() {
               </label>
             </div>
 
-            <div className="entity-actions">
-              <button className="primary-btn" disabled={savingClient} type="submit">
-                {savingClient
-                  ? 'Guardando...'
-                  : clientForm.id
-                    ? 'Actualizar cliente'
-                    : 'Crear cliente'}
+            <div className="form-actions">
+              <button className="btn btn-primary" disabled={savingClient} type="submit">
+                {savingClient ? 'Guardando…' : clientForm.id ? 'Actualizar cliente' : 'Crear cliente'}
               </button>
-              <button className="ghost-btn" type="button" onClick={resetClientForm}>
-                Limpiar formulario
+              <button className="btn btn-ghost" type="button" onClick={resetClientForm}>
+                {clientForm.id ? 'Cancelar' : 'Limpiar'}
               </button>
             </div>
           </form>
 
           {clientFeedback ? (
-            <div className={`status-banner ${clientFeedback.type}`}>{clientFeedback.message}</div>
+            <Banner key={clientFeedback.message} type={clientFeedback.type}>
+              {clientFeedback.message}
+            </Banner>
           ) : null}
+        </section>
 
-          <div className="table-shell">
-            <table className="query-table">
+        <section className="panel reveal" style={{ '--i': 1 }}>
+          <div className="panel-head">
+            <div>
+              <h2>Clientes registrados</h2>
+              <p>{clients.length} clientes en la base de datos</p>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table className="table">
               <thead>
                 <tr>
-                  <th>Nombre</th>
+                  <th>Cliente</th>
                   <th>Email</th>
-                  <th>Telefono</th>
-                  <th>Acciones</th>
+                  <th>Teléfono</th>
+                  <th className="num">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {clients.map((client) => (
-                  <tr key={client.id_cliente}>
+                {clients.map((client, index) => (
+                  <tr
+                    className={String(client.id_cliente) === clientForm.id ? 'is-editing' : undefined}
+                    key={client.id_cliente}
+                    style={{ '--r': Math.min(index, 14) }}
+                  >
                     <td>
-                      {client.nombre} {client.apellido}
+                      <span className="cell-person">
+                        <Avatar name={`${client.nombre} ${client.apellido}`} small />
+                        {client.nombre} {client.apellido}
+                      </span>
                     </td>
-                    <td>{client.email}</td>
-                    <td>{client.telefono || '-'}</td>
+                    <td className="muted">{client.email}</td>
+                    <td className="mono muted">{client.telefono || '-'}</td>
                     <td>
                       <div className="row-actions">
-                        <button className="mini-btn" type="button" onClick={() => startEditingClient(client)}>
-                          Editar
+                        <button
+                          aria-label={`Editar a ${client.nombre} ${client.apellido}`}
+                          className="icon-btn"
+                          title="Editar"
+                          type="button"
+                          onClick={() => startEditingClient(client)}
+                        >
+                          <Icon name="edit" />
                         </button>
                         {can(['rol_admin']) ? (
                           <button
-                            className="mini-btn danger"
+                            aria-label={`Eliminar a ${client.nombre} ${client.apellido}`}
+                            className="icon-btn danger"
+                            title="Eliminar"
                             type="button"
                             onClick={() => handleDeleteClient(client)}
                           >
-                            Eliminar
+                            <Icon name="trash" />
                           </button>
                         ) : null}
                       </div>
@@ -926,25 +1389,29 @@ function App() {
               </tbody>
             </table>
           </div>
-        </article>
-        ) : null}
+        </section>
+      </div>
+    )
+  }
 
-        {can(['rol_admin', 'rol_inventario']) ? (
-        <article className="management-card">
-          <div className="section-heading">
-            <span className="pill pill-crud">CRUD</span>
-            <h2>Gestion de productos</h2>
-            <p>
-              Administra productos, precio, stock, categoria y proveedor desde la interfaz sin
-              salir del navegador.
-            </p>
+  function renderProductos() {
+    return (
+      <div className="split">
+        <section className="panel form-panel reveal" style={{ '--i': 0 }}>
+          <div className="panel-head">
+            <div>
+              <h2>{productForm.id ? 'Editar producto' : 'Nuevo producto'}</h2>
+              <p>{productForm.id ? `Registro #${productForm.id}` : 'Todos los campos son obligatorios.'}</p>
+            </div>
+            {productForm.id ? <span className="chip tone-amber">Editando</span> : null}
           </div>
 
-          <form className="entity-form" onSubmit={handleSubmitProduct}>
-            <div className="entity-grid">
-              <label className="field field-wide">
+          <form className="form" onSubmit={handleSubmitProduct}>
+            <div className="fields">
+              <label className="field wide">
                 <span>Nombre</span>
                 <input
+                  id="product-nombre"
                   name="nombre"
                   type="text"
                   value={productForm.nombre}
@@ -954,8 +1421,9 @@ function App() {
               </label>
 
               <label className="field">
-                <span>Precio</span>
+                <span>Precio (USD)</span>
                 <input
+                  id="product-precio"
                   min="0.01"
                   name="precio"
                   step="0.01"
@@ -969,6 +1437,7 @@ function App() {
               <label className="field">
                 <span>Stock</span>
                 <input
+                  id="product-stock"
                   min="0"
                   name="stock"
                   step="1"
@@ -979,9 +1448,10 @@ function App() {
                 />
               </label>
 
-              <label className="field">
-                <span>Categoria</span>
+              <label className="field wide">
+                <span>Categoría</span>
                 <select
+                  id="product-categoria"
                   name="idCategoria"
                   value={productForm.idCategoria}
                   onChange={handleProductFieldChange}
@@ -995,9 +1465,10 @@ function App() {
                 </select>
               </label>
 
-              <label className="field">
+              <label className="field wide">
                 <span>Proveedor</span>
                 <select
+                  id="product-proveedor"
                   name="idProveedor"
                   value={productForm.idProveedor}
                   onChange={handleProductFieldChange}
@@ -1012,56 +1483,84 @@ function App() {
               </label>
             </div>
 
-            <div className="entity-actions">
-              <button className="primary-btn" disabled={savingProduct} type="submit">
-                {savingProduct
-                  ? 'Guardando...'
-                  : productForm.id
-                    ? 'Actualizar producto'
-                    : 'Crear producto'}
+            <div className="form-actions">
+              <button className="btn btn-primary" disabled={savingProduct} type="submit">
+                {savingProduct ? 'Guardando…' : productForm.id ? 'Actualizar producto' : 'Crear producto'}
               </button>
-              <button className="ghost-btn" type="button" onClick={resetProductForm}>
-                Limpiar formulario
+              <button className="btn btn-ghost" type="button" onClick={resetProductForm}>
+                {productForm.id ? 'Cancelar' : 'Limpiar'}
               </button>
             </div>
           </form>
 
           {productFeedback ? (
-            <div className={`status-banner ${productFeedback.type}`}>{productFeedback.message}</div>
+            <Banner key={productFeedback.message} type={productFeedback.type}>
+              {productFeedback.message}
+            </Banner>
           ) : null}
+        </section>
 
-          <div className="table-shell">
-            <table className="query-table">
+        <section className="panel reveal" style={{ '--i': 1 }}>
+          <div className="panel-head">
+            <div>
+              <h2>Inventario</h2>
+              <p>{products.length} productos · stock bajo en rojo, medio en ámbar</p>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Producto</th>
-                  <th>Categoria</th>
+                  <th>Categoría</th>
                   <th>Proveedor</th>
-                  <th>Precio</th>
-                  <th>Stock</th>
-                  <th>Acciones</th>
+                  <th className="num">Precio</th>
+                  <th className="num">Stock</th>
+                  <th className="num">Acciones</th>
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => (
-                  <tr key={product.id_producto}>
-                    <td>{product.nombre}</td>
-                    <td>{product.categoria}</td>
-                    <td>{product.proveedor}</td>
-                    <td>{formatCurrency(product.precio)}</td>
-                    <td>{product.stock}</td>
+                {products.map((product, index) => (
+                  <tr
+                    className={String(product.id_producto) === productForm.id ? 'is-editing' : undefined}
+                    key={product.id_producto}
+                    style={{ '--r': Math.min(index, 14) }}
+                  >
+                    <td className="strong">{product.nombre}</td>
+                    <td>
+                      <span className={`chip tone-${categoryTone(product.categoria)}`}>{product.categoria}</span>
+                    </td>
+                    <td className="muted">{product.proveedor}</td>
+                    <td className="num">{formatCurrency(product.precio)}</td>
+                    <td className="num">
+                      <span className={`stock tone-${stockTone(Number(product.stock))}`}>
+                        <span className="stock-bar">
+                          <i style={{ '--w': `${(Number(product.stock) / maxProductStock) * 100}%` }} />
+                        </span>
+                        <b className="stock-num">{product.stock}</b>
+                      </span>
+                    </td>
                     <td>
                       <div className="row-actions">
-                        <button className="mini-btn" type="button" onClick={() => startEditingProduct(product)}>
-                          Editar
+                        <button
+                          aria-label={`Editar ${product.nombre}`}
+                          className="icon-btn"
+                          title="Editar"
+                          type="button"
+                          onClick={() => startEditingProduct(product)}
+                        >
+                          <Icon name="edit" />
                         </button>
                         {can(['rol_admin']) ? (
                           <button
-                            className="mini-btn danger"
+                            aria-label={`Eliminar ${product.nombre}`}
+                            className="icon-btn danger"
+                            title="Eliminar"
                             type="button"
                             onClick={() => handleDeleteProduct(product)}
                           >
-                            Eliminar
+                            <Icon name="trash" />
                           </button>
                         ) : null}
                       </div>
@@ -1071,137 +1570,313 @@ function App() {
               </tbody>
             </table>
           </div>
-        </article>
-        ) : null}
-      </section>
-      ) : null}
+        </section>
+      </div>
+    )
+  }
 
-      <section className="summary-grid query-summary-grid">
-        {Object.entries(categoryCount).map(([category, total]) => (
-          <article className="summary-card" key={category}>
-            <span className="summary-label">{category}</span>
-            <strong>{total}</strong>
-            <p>Consultas visibles en la UI para esta categoria.</p>
-          </article>
-        ))}
-      </section>
+  function renderVenta() {
+    const stockAvailable = selectedProduct ? Number(selectedProduct.stock) : 0
+    const meterWidth = stockAvailable > 0 ? Math.min(100, (saleQuantity / stockAvailable) * 100) : 100
 
-      {can(['rol_admin', 'rol_ventas', 'rol_cajero']) ? (
-      <section className="transaction-panel">
-        <div className="section-heading">
-          <span className="pill pill-transaction">TRANSACCION</span>
-          <h2>Registrar una venta con BEGIN / COMMIT / ROLLBACK</h2>
-          <p>
-            Esta accion inserta en <code>venta</code>, inserta en <code>detalle_venta</code> y
-            descuenta stock en <code>producto</code>. Si algo falla, el backend hace{' '}
-            <code>ROLLBACK</code>.
+    return (
+      <div className="split split-sale">
+        <section className="panel reveal" style={{ '--i': 0 }}>
+          <div className="panel-head">
+            <div>
+              <h2>Datos de la venta</h2>
+              <p>Elige cliente, empleado, producto y cantidad.</p>
+            </div>
+          </div>
+
+          <form className="form" onSubmit={handleSubmitSale}>
+            <div className="fields">
+              <label className="field">
+                <span>Cliente</span>
+                <select
+                  id="sale-client"
+                  name="clientId"
+                  value={saleForm.clientId}
+                  onChange={handleSaleFieldChange}
+                  required
+                >
+                  {options.clients.map((client) => (
+                    <option key={client.id_cliente} value={client.id_cliente}>
+                      {client.cliente}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
+                <span>Empleado</span>
+                <select
+                  id="sale-employee"
+                  name="employeeId"
+                  value={saleForm.employeeId}
+                  onChange={handleSaleFieldChange}
+                  required
+                >
+                  {options.employees.map((employee) => (
+                    <option key={employee.id_empleado} value={employee.id_empleado}>
+                      {employee.empleado}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field wide">
+                <span>Producto</span>
+                <select
+                  id="sale-product"
+                  name="productId"
+                  value={saleForm.productId}
+                  onChange={handleSaleFieldChange}
+                  required
+                >
+                  {options.products.map((product) => (
+                    <option key={product.id_producto} value={product.id_producto}>
+                      {product.producto}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="field">
+                <label htmlFor="sale-quantity">
+                  <span>Cantidad</span>
+                </label>
+                <div className="stepper">
+                  <button aria-label="Restar una unidad" type="button" onClick={() => adjustQuantity(-1)}>
+                    <Icon name="minus" />
+                  </button>
+                  <input
+                    id="sale-quantity"
+                    min="1"
+                    name="quantity"
+                    type="number"
+                    value={saleForm.quantity}
+                    onChange={handleSaleFieldChange}
+                    required
+                  />
+                  <button aria-label="Sumar una unidad" type="button" onClick={() => adjustQuantity(1)}>
+                    <Icon name="plus" />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button className="btn btn-primary btn-block" disabled={submittingSale} type="submit">
+              {submittingSale ? 'Registrando venta…' : 'Registrar venta'}
+            </button>
+          </form>
+
+          {saleFeedback ? (
+            <Banner key={saleFeedback.message} type={saleFeedback.type}>
+              {saleFeedback.message}
+            </Banner>
+          ) : null}
+        </section>
+
+        <aside className="panel ticket reveal" style={{ '--i': 1 }}>
+          <div className="panel-head">
+            <div>
+              <h2>Resumen</h2>
+              <p>Se calcula antes de enviar</p>
+            </div>
+          </div>
+
+          <p className="ticket-product">{selectedProduct ? selectedProduct.producto : 'Sin producto'}</p>
+
+          <dl className="kv">
+            <dt>Precio unitario</dt>
+            <dd>{selectedProduct ? formatCurrency(selectedProduct.precio) : '-'}</dd>
+            <dt>Cantidad</dt>
+            <dd>× {saleQuantity}</dd>
+            <dt>Stock disponible</dt>
+            <dd>{selectedProduct ? stockAvailable : '-'}</dd>
+          </dl>
+
+          <div className={`meter tone-${exceedsStock ? 'coral' : 'mint'}`}>
+            <i style={{ '--w': `${meterWidth}%` }} />
+          </div>
+
+          <div className={`ticket-total${exceedsStock ? ' is-over' : ''}`}>
+            <span>Total estimado</span>
+            <strong>
+              <AnimatedNumber value={saleTotal} format={formatCurrency} />
+            </strong>
+          </div>
+
+          <p className={`hint${exceedsStock ? ' warn' : ''}`}>
+            {exceedsStock
+              ? 'La cantidad supera el stock. Si registras la venta, PostgreSQL hará ROLLBACK y no se guarda nada.'
+              : 'Prueba con una cantidad mayor al stock para ver el ROLLBACK.'}
           </p>
+
+          <div className="steps" data-state={txState}>
+            <p className="micro-label">Transacción</p>
+            {transactionSteps.map((step, index) => (
+              <div className="step" key={`${step}-${index}`} style={{ '--j': index }}>
+                <span className="step-dot" />
+                <code>{step}</code>
+              </div>
+            ))}
+          </div>
+        </aside>
+      </div>
+    )
+  }
+
+  function renderSql() {
+    return (
+      <>
+        <div className="filters reveal" style={{ '--i': 0 }}>
+          <button
+            className={`filter tone-text${sqlFilter ? '' : ' is-on'}`}
+            type="button"
+            onClick={() => setSqlFilter(null)}
+          >
+            <i />
+            Todas
+            <b>{sections.length}</b>
+          </button>
+          {Object.entries(categoryCount).map(([category, total]) => (
+            <button
+              className={`filter tone-${QUERY_TONES[category] ?? 'blue'}${sqlFilter === category ? ' is-on' : ''}`}
+              key={category}
+              type="button"
+              onClick={() => setSqlFilter(category)}
+            >
+              <i />
+              {category}
+              <b>{total}</b>
+            </button>
+          ))}
         </div>
 
-        <form className="sale-form" onSubmit={handleSubmitSale}>
-          <div className="form-grid">
-            <label className="field">
-              <span>Cliente</span>
-              <select name="clientId" value={saleForm.clientId} onChange={handleSaleFieldChange} required>
-                {options.clients.map((client) => (
-                  <option key={client.id_cliente} value={client.id_cliente}>
-                    {client.cliente}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="field">
-              <span>Empleado</span>
-              <select
-                name="employeeId"
-                value={saleForm.employeeId}
-                onChange={handleSaleFieldChange}
-                required
-              >
-                {options.employees.map((employee) => (
-                  <option key={employee.id_empleado} value={employee.id_empleado}>
-                    {employee.empleado}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="field field-wide">
-              <span>Producto</span>
-              <select
-                name="productId"
-                value={saleForm.productId}
-                onChange={handleSaleFieldChange}
-                required
-              >
-                {options.products.map((product) => (
-                  <option key={product.id_producto} value={product.id_producto}>
-                    {product.producto}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="field">
-              <span>Cantidad</span>
-              <input
-                min="1"
-                name="quantity"
-                type="number"
-                value={saleForm.quantity}
-                onChange={handleSaleFieldChange}
-                required
-              />
-            </label>
-          </div>
-
-          <div className="sale-side-note">
-            <p>
-              Producto seleccionado:{' '}
-              <strong>{selectedProduct ? selectedProduct.producto : 'Sin producto'}</strong>
-            </p>
-            <p>Precio actual: {selectedProduct ? formatCurrency(selectedProduct.precio) : '-'}</p>
-            <p>Stock disponible: {selectedProduct ? selectedProduct.stock : '-'}</p>
-            <p className="hint">
-              Tip: si pruebas una cantidad mayor al stock, veras el error y el backend hara
-              ROLLBACK.
-            </p>
-          </div>
-
-          <button className="primary-btn" disabled={submittingSale} type="submit">
-            {submittingSale ? 'Registrando venta...' : 'Registrar venta'}
-          </button>
-        </form>
-
-        {saleFeedback ? (
-          <div className={`status-banner ${saleFeedback.type}`}>
-            {saleFeedback.message}
-          </div>
-        ) : null}
-      </section>
-      ) : null}
-
-      {error ? <div className="status-banner error">{error}</div> : null}
-
-      <main className="query-grid">
-        {loading ? (
-          <article className="query-card loading-card">
-            <h2>Cargando aplicacion...</h2>
-            <p>Esperando respuesta del backend y la base de datos.</p>
-          </article>
-        ) : (
-          sections.map((section) => (
-            <article className="query-card" key={section.id}>
-              <div className="section-heading">
-                <span className="pill">{section.category}</span>
-                <h2>{section.title}</h2>
-                <p>{section.description}</p>
+        <div className="query-grid" key={sqlFilter ?? 'all'}>
+          {visibleSections.map((section, index) => (
+            <article
+              className={`panel query-card tone-${QUERY_TONES[section.category] ?? 'blue'} reveal`}
+              key={section.id}
+              style={{ '--i': index + 1 }}
+            >
+              <div className="panel-head">
+                <div>
+                  <span className="chip">{section.category}</span>
+                  <h2>{section.title}</h2>
+                  <p>{section.description}</p>
+                </div>
+                <span className="panel-meta">{section.rows.length} filas</span>
               </div>
               <DataTable columns={section.columns} rows={section.rows} />
             </article>
-          ))
-        )}
+          ))}
+        </div>
+      </>
+    )
+  }
+
+  const renderers = {
+    resumen: renderResumen,
+    clientes: renderClientes,
+    productos: renderProductos,
+    venta: renderVenta,
+    sql: renderSql,
+  }
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <BrandMark />
+          <div>
+            <b>OmniMarket</b>
+            <small>Proyecto 3 · DB1</small>
+            <small>Lázaro Díaz · 24713</small>
+          </div>
+        </div>
+
+        <nav aria-label="Secciones" className="nav" ref={navRef}>
+          <span className="micro-label nav-label">Secciones</span>
+          <span aria-hidden="true" className="nav-indicator" ref={indicatorRef} />
+          {visibleViews.map((item) => (
+            <button
+              aria-current={item.id === activeView ? 'page' : undefined}
+              className={`nav-item tone-${item.tone}${item.id === activeView ? ' is-active' : ''}`}
+              key={item.id}
+              type="button"
+              onClick={() => changeView(item.id)}
+            >
+              <span className="nav-icon">
+                <Icon name={item.icon} />
+              </span>
+              {item.label}
+              {navCounts[item.id] !== undefined ? <span className="nav-count">{navCounts[item.id]}</span> : null}
+            </button>
+          ))}
+        </nav>
+
+        <div className="side-foot">
+          <div className={`user-card tone-${ROLE_TONES[user?.rol] ?? 'blue'}`}>
+            <span className="avatar">{initials(user?.nombreMostrar)}</span>
+            <div className="user-meta">
+              <b>{user?.nombreMostrar}</b>
+              <small>
+                {user?.username} · {user?.cargo}
+              </small>
+              <span className="role-chip">{user?.rol}</span>
+            </div>
+          </div>
+          <div className="side-actions">
+            <button
+              className="btn btn-soft btn-sm tone-violet"
+              disabled={loading}
+              type="button"
+              onClick={() => loadAppData()}
+            >
+              <Icon name="refresh" />
+              Recargar
+            </button>
+            <button
+              className="btn btn-soft btn-sm tone-coral"
+              disabled={loggingOut}
+              type="button"
+              onClick={handleLogout}
+            >
+              <Icon name="logout" />
+              {loggingOut ? 'Saliendo…' : 'Salir'}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <main className={`main tone-${currentView.tone}`}>
+        <header className="view-head" key={`head-${activeView}`}>
+          <div className="view-title">
+            <p className="eyebrow">
+              <span className="dot" />
+              Última carga ·{' '}
+              {generatedAt ? new Date(generatedAt).toLocaleString('es-GT') : 'pendiente'}
+            </p>
+            <h1>{currentView.title}</h1>
+            <p className="lede">{currentView.description}</p>
+          </div>
+
+          {activeView === 'resumen' ? (
+            <button className="btn btn-primary" disabled={downloadingPdf} type="button" onClick={handleExportPdf}>
+              <Icon name="download" />
+              {downloadingPdf ? 'Generando PDF…' : 'Exportar PDF'}
+            </button>
+          ) : null}
+        </header>
+
+        {error ? <Banner type="error">{error}</Banner> : null}
+
+        <div className="view" key={activeView}>
+          {loading ? <Skeleton /> : renderers[activeView]?.()}
+        </div>
       </main>
     </div>
   )
