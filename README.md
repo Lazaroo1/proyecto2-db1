@@ -189,7 +189,7 @@ La sección de ventas registra una transacción completa que:
 7. En **Gestión de productos**: crear, editar y eliminar un producto
 8. En **Registrar venta**: hacer una venta válida (cantidad menor al stock)
 9. En **Registrar venta**: intentar una cantidad mayor al stock para ver el **ROLLBACK**
-10. Bajar al **dashboard SQL** y revisar las 8 consultas con sus resultados
+10. Abrir **Consultas SQL** en el menú lateral y revisar las 8 consultas con sus resultados (se pueden filtrar por tipo)
 
 ---
 
